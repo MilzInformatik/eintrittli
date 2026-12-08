@@ -17,7 +17,7 @@ Ein einfaches Anlass-Registrierungssystem mit konfigurierbaren Formularen und CS
 - 📱 QR-Code / Link für Registrierungen
 - 🔴 Live Ansicht der Registrierungen
 - 📊 CSV Export der Registrierungen
-- 🕶️ Anonymisierung personenbezogener Daten pro Anlass
+- 🕶️ Automatische Anonymisierung der Anmeldungen nach einer festen Frist
 
 ## Selber Hosten
 
@@ -47,17 +47,16 @@ anonymisieren» anonymisieren.
 
 ## Anonymisierung
 
-1. Im Formular die Felder mit personenbezogenen Daten (z.B. Name, E-Mail,
-   Geburtsdatum) als «Personenbezogene Daten» markieren. Das geht auch, wenn das
-   Formular schon von einem Anlass verwendet wird.
-2. Beim Anlass ein Datum unter «Anonymisieren am» setzen und optional «Notizen
-   ebenfalls anonymisieren» aktivieren.
+Jeder Anlass hat einen Anmeldeschluss und eine Frist von 7, 30 oder 90 Tagen
+(Standard: 30). Nach Ablauf der Frist ersetzt `php artisan registrations:anonymize`
+jede Nacht um 02:00 jeden ausgefüllten Wert der Anmeldungen durch `**********`,
+ebenso die Notizen. Leere Werte bleiben leer, Bestätigungscode und
+Anmeldezeitpunkt bleiben erhalten.
 
-Ab diesem Datum ersetzt `php artisan registrations:anonymize` jede Nacht um
-02:00 die Werte dieser Felder in allen Anmeldungen des Anlasses durch
-`**********`. Leere Werte bleiben leer. Werte anderer Felder (z.B. Menüwahl)
-sowie Bestätigungscode und Anmeldezeitpunkt bleiben für Auswertungen erhalten.
-Die Anonymisierung kann nicht rückgängig gemacht werden.
+Werte, die für Auswertungen erhalten bleiben sollen (z.B. Menüwahl), markiert man
+im Formular beim Feld mit «Bei Anonymisierung behalten». Das geht auch, wenn das
+Formular schon von einem Anlass verwendet wird. Die Anonymisierung kann nicht
+rückgängig gemacht werden.
 
 ## Demo-Instanz
 

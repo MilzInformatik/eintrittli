@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AnonymizationPeriod;
 use App\Enums\FormFieldType;
 use App\Enums\UserRole;
 use App\Filament\Exports\RegistrationExportColumn;
@@ -22,8 +23,8 @@ beforeEach(function () {
     $this->actingAs(User::factory()->create(['role' => UserRole::Admin]));
 
     $this->form = Form::factory()->create();
-    FormField::factory()->for($this->form)->personalData()->create(['name' => 'Name', 'sort_order' => 0]);
-    FormField::factory()->for($this->form)->select(['Vegi', 'Fleisch'])->create(['name' => 'Menü', 'sort_order' => 1]);
+    FormField::factory()->for($this->form)->create(['name' => 'Name', 'sort_order' => 0]);
+    FormField::factory()->for($this->form)->select(['Vegi', 'Fleisch'])->keptOnAnonymization()->create(['name' => 'Menü', 'sort_order' => 1]);
 });
 
 function registrationFor(Event $event): Registration
@@ -34,37 +35,35 @@ function registrationFor(Event $event): Registration
     ]);
 }
 
-it('anonymizes the registrations of due events only', function () {
-    $dueEvent = Event::factory()->for($this->form)->create(['anonymize_at' => now()->subDay()]);
-    $dueEventWithNotes = Event::factory()->for($this->form)->create(['anonymize_at' => now()->subDay(), 'anonymize_notes' => true]);
-    $futureEvent = Event::factory()->for($this->form)->create(['anonymize_at' => now()->addDay()]);
-    $eventWithoutDate = Event::factory()->for($this->form)->create();
+function eventClosedDaysAgo(Form $form, int $days, AnonymizationPeriod $period = AnonymizationPeriod::ThirtyDays): Event
+{
+    return Event::factory()->for($form)->create([
+        'registration_closes_at' => now()->subDays($days),
+        'anonymization_period' => $period,
+    ]);
+}
 
-    $anonymized = registrationFor($dueEvent);
-    $anonymizedWithNotes = registrationFor($dueEventWithNotes);
-    $untouched = [registrationFor($futureEvent), registrationFor($eventWithoutDate)];
+it('anonymizes the registrations once the period after registration closes has passed', function () {
+    $due = registrationFor(eventClosedDaysAgo($this->form, 31));
+    $dueAfterAWeek = registrationFor(eventClosedDaysAgo($this->form, 8, AnonymizationPeriod::SevenDays));
+    $notDue = registrationFor(eventClosedDaysAgo($this->form, 29));
 
     $this->artisan('registrations:anonymize')->assertSuccessful();
 
-    $maskedData = ['Name' => '**********', 'Menü' => 'Vegi', 'Entfernt' => '**********', 'Leer' => null];
-
-    expect($anonymized->fresh())
-        ->data->toBe($maskedData)
-        ->notes->toBe('Ruft wegen Allergie an')
-        ->anonymized_at->not->toBeNull()
-        ->and($anonymizedWithNotes->fresh())
-        ->data->toBe($maskedData)
-        ->notes->toBe('**********');
-
-    foreach ($untouched as $registration) {
+    foreach ([$due, $dueAfterAWeek] as $registration) {
         expect($registration->fresh())
-            ->data->toMatchArray(['Name' => 'Anna Muster'])
-            ->anonymized_at->toBeNull();
+            ->data->toBe(['Name' => '**********', 'Menü' => 'Vegi', 'Entfernt' => '**********', 'Leer' => null])
+            ->notes->toBe('**********')
+            ->anonymized_at->not->toBeNull();
     }
+
+    expect($notDue->fresh())
+        ->data->toMatchArray(['Name' => 'Anna Muster'])
+        ->anonymized_at->toBeNull();
 });
 
 it('anonymizes late registrations on the next run without touching earlier ones', function () {
-    $event = Event::factory()->for($this->form)->create(['anonymize_at' => now()->subDay()]);
+    $event = eventClosedDaysAgo($this->form, 31);
     $earlier = registrationFor($event);
 
     $this->artisan('registrations:anonymize');
@@ -86,8 +85,7 @@ it('anonymizes an event right away from the events table', function () {
         ->callAction(TestAction::make('anonymize')->table($event))
         ->assertNotified();
 
-    expect($event->fresh()->anonymize_at)->not->toBeNull()
-        ->and($registration->fresh()->data)->toMatchArray(['Name' => '**********', 'Menü' => 'Vegi']);
+    expect($registration->fresh()->data)->toMatchArray(['Name' => '**********', 'Menü' => 'Vegi']);
 });
 
 it('hides the anonymize action from members', function () {
@@ -98,59 +96,64 @@ it('hides the anonymize action from members', function () {
         ->assertActionHidden(TestAction::make('anonymize')->table($event));
 });
 
-it('lets the personal data flag change on a form that is in use', function () {
+it('lets the anonymization setting change on a form that is in use', function () {
     Event::factory()->for($this->form)->create();
-    $menuField = $this->form->fields->firstWhere('name', 'Menü');
+    $nameField = $this->form->fields->firstWhere('name', 'Name');
 
     $component = Livewire::test(EditForm::class, ['record' => $this->form->getKey()]);
-    $itemKey = collect($component->get('data.fields'))->search(fn (array $item): bool => $item['name'] === 'Menü');
+    $itemKey = collect($component->get('data.fields'))->search(fn (array $item): bool => $item['name'] === 'Name');
 
     $component
-        ->set("data.fields.{$itemKey}.is_personal_data", true)
+        ->set("data.fields.{$itemKey}.keep_on_anonymization", true)
         ->set("data.fields.{$itemKey}.name", 'Umbenannt')
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect($menuField->fresh())
-        ->is_personal_data->toBeTrue()
-        ->name->toBe('Menü')
+    expect($nameField->fresh())
+        ->keep_on_anonymization->toBeTrue()
+        ->name->toBe('Name')
         ->and($this->form->fields()->count())->toBe(2);
 });
 
 it('keeps anonymized fields masked when an anonymized registration is edited', function () {
     $this->form->fields->firstWhere('name', 'Name')->update(['is_required' => true]);
-    $event = Event::factory()->for($this->form)->create(['anonymize_at' => now()->subDay()]);
+    $event = eventClosedDaysAgo($this->form, 31);
     $registration = registrationFor($event);
     $event->anonymizeRegistrations();
 
     Livewire::test(EditRegistration::class, ['record' => $registration->getKey()])
         ->assertFormFieldDisabled('data.Name')
+        ->assertFormFieldDisabled('notes')
         ->fillForm(['data.Menü' => 'Fleisch'])
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect($registration->fresh()->data)->toMatchArray(['Name' => '**********', 'Menü' => 'Fleisch']);
+    expect($registration->fresh())
+        ->data->toMatchArray(['Name' => '**********', 'Menü' => 'Fleisch'])
+        ->notes->toBe('**********');
 });
 
 it('shows masked values as they are in the table and export', function (FormFieldType $type) {
     expect(RegistrationExportColumn::formatFieldValue(Registration::ANONYMIZED_VALUE, $type))->toBe('**********');
 })->with([FormFieldType::Boolean, FormFieldType::Date]);
 
-it('requires the anonymization date to be after the registration closes', function (?string $closesAt, bool $isValid) {
-    $event = Event::factory()->for($this->form)->create(['registration_closes_at' => $closesAt]);
+it('requires a closing date and derives the anonymization date from the chosen period', function () {
+    $event = Event::factory()->for($this->form)->create();
 
-    $component = Livewire::test(EditEvent::class, ['record' => $event->getKey()])
-        ->fillForm(['anonymize_at' => '2026-06-01'])
-        ->call('save');
+    Livewire::test(EditEvent::class, ['record' => $event->getKey()])
+        ->fillForm(['registration_closes_at' => null])
+        ->call('save')
+        ->assertHasFormErrors(['registration_closes_at' => 'required']);
 
-    if ($isValid) {
-        $component->assertHasNoFormErrors();
-        expect($event->fresh()->anonymize_at->toDateString())->toBe('2026-06-01');
-    } else {
-        $component->assertHasFormErrors(['anonymize_at' => 'after']);
-    }
-})->with([
-    'closes before' => ['2026-05-01 18:00:00', true],
-    'closes after' => ['2026-07-01 18:00:00', false],
-    'never closes' => [null, true],
-]);
+    Livewire::test(EditEvent::class, ['record' => $event->getKey()])
+        ->fillForm([
+            'registration_closes_at' => '2026-06-01 18:00:00',
+            'anonymization_period' => AnonymizationPeriod::SevenDays->value,
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($event->fresh())
+        ->anonymization_period->toBe(AnonymizationPeriod::SevenDays)
+        ->anonymize_at->toDateTimeString()->toBe('2026-06-08 18:00:00');
+});

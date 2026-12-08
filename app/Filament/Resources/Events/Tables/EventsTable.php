@@ -69,13 +69,9 @@ class EventsTable
                     ->icon(Heroicon::OutlinedEyeSlash)
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->modalDescription(__('Replaces the values of fields marked as personal data with ********** in all registrations of this event. This cannot be undone.'))
+                    ->modalDescription(__('Replaces every value of the registrations of this event with **********, except fields marked to be kept. Notes are anonymized as well. This cannot be undone.'))
                     ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false)
                     ->action(function (Event $record): void {
-                        if ($record->anonymize_at === null || $record->anonymize_at->isFuture()) {
-                            $record->update(['anonymize_at' => now()]);
-                        }
-
                         $anonymizedCount = $record->anonymizeRegistrations();
 
                         Notification::make()

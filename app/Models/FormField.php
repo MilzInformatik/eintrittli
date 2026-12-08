@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<int, string>|null $options
  * @property bool $is_required
  * @property bool $must_be_true
- * @property bool $is_personal_data
+ * @property bool $keep_on_anonymization
  * @property string|null $content
  * @property string|null $name
  * @property int $sort_order
@@ -31,7 +31,7 @@ class FormField extends Model
         'content',
         'is_required',
         'must_be_true',
-        'is_personal_data',
+        'keep_on_anonymization',
         'sort_order',
     ];
 
@@ -42,7 +42,7 @@ class FormField extends Model
             'options' => 'array',
             'is_required' => 'boolean',
             'must_be_true' => 'boolean',
-            'is_personal_data' => 'boolean',
+            'keep_on_anonymization' => 'boolean',
         ];
     }
 

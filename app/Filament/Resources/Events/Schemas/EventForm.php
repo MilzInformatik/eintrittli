@@ -2,11 +2,10 @@
 
 namespace App\Filament\Resources\Events\Schemas;
 
-use Filament\Forms\Components\DatePicker;
+use App\Enums\AnonymizationPeriod;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
@@ -36,24 +35,23 @@ class EventForm
                         DateTimePicker::make('registration_closes_at')
                             ->label(__('Closes at'))
                             ->native(false)
+                            ->required()
                             ->after('registration_opens_at'),
                     ])
                     ->columnSpanFull()
                     ->columns(2),
                 Section::make(__('Anonymization'))
-                    ->description(__('From this date on, the values of fields marked as personal data are replaced with ********** in all registrations every night. This cannot be undone.'))
+                    ->description(__('After this period, every value of the registrations is replaced with **********, except fields marked to be kept. Notes are anonymized as well. This cannot be undone.'))
                     ->schema([
-                        DatePicker::make('anonymize_at')
-                            ->label(__('Anonymize on'))
-                            ->native(false)
-                            ->displayFormat('d.m.Y')
-                            ->after('registration_closes_at'),
-                        Toggle::make('anonymize_notes')
-                            ->label(__('Also anonymize notes'))
-                            ->inline(false),
+                        Select::make('anonymization_period')
+                            ->label(__('Anonymize after registration closes'))
+                            ->options(AnonymizationPeriod::options())
+                            ->default(AnonymizationPeriod::Default->value)
+                            ->selectablePlaceholder(false)
+                            ->required()
+                            ->native(false),
                     ])
-                    ->columnSpanFull()
-                    ->columns(2),
+                    ->columnSpanFull(),
             ]);
     }
 }

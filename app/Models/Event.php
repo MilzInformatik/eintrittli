@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\FormFieldType;
+use App\Enums\AnonymizationPeriod;
 use Carbon\Carbon;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,8 +16,8 @@ use Illuminate\Support\Str;
  * @property string $code
  * @property Carbon|null $registration_opens_at
  * @property Carbon|null $registration_closes_at
+ * @property AnonymizationPeriod $anonymization_period
  * @property Carbon|null $anonymize_at
- * @property bool $anonymize_notes
  * @property Form|null $form
  */
 class Event extends Model
@@ -31,8 +31,7 @@ class Event extends Model
         'code',
         'registration_opens_at',
         'registration_closes_at',
-        'anonymize_at',
-        'anonymize_notes',
+        'anonymization_period',
     ];
 
     protected function casts(): array
@@ -40,8 +39,8 @@ class Event extends Model
         return [
             'registration_opens_at' => 'datetime',
             'registration_closes_at' => 'datetime',
+            'anonymization_period' => AnonymizationPeriod::class,
             'anonymize_at' => 'datetime',
-            'anonymize_notes' => 'boolean',
         ];
     }
 
@@ -51,6 +50,12 @@ class Event extends Model
             if (empty($event->code)) {
                 $event->code = self::generateUniqueCode();
             }
+        });
+
+        static::saving(function (Event $event) {
+            $event->anonymize_at = $event->registration_closes_at
+                ?->copy()
+                ->addDays(($event->anonymization_period ?? AnonymizationPeriod::Default)->value);
         });
     }
 
@@ -92,15 +97,15 @@ class Event extends Model
      * Irreversibly masks the personal data of every registration that is not anonymized yet.
      *
      * Every filled value is replaced with the anonymized placeholder, except the values of fields
-     * not marked as personal data. Values whose field no longer exists on the form are masked as
-     * well. Empty values stay empty. Notes are masked if the event asks for it.
+     * marked to be kept. Values whose field no longer exists on the form are masked as well, and
+     * so are the notes. Empty values stay empty.
      *
      * @return int The number of anonymized registrations.
      */
     public function anonymizeRegistrations(): int
     {
         $keptFieldNames = $this->form?->fields
-            ->reject(fn (FormField $field): bool => $field->is_personal_data || $field->type === FormFieldType::Description)
+            ->filter(fn (FormField $field): bool => $field->keep_on_anonymization)
             ->pluck('name')
             ->all() ?? [];
 
@@ -117,7 +122,7 @@ class Event extends Model
                     ->all();
                 $registration->anonymized_at = now();
 
-                if ($this->anonymize_notes && filled($registration->notes)) {
+                if (filled($registration->notes)) {
                     $registration->notes = Registration::ANONYMIZED_VALUE;
                 }
 

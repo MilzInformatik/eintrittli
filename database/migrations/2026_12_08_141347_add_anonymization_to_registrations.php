@@ -2,6 +2,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -12,17 +14,24 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('form_fields', function (Blueprint $table) {
-            $table->boolean('is_personal_data')->default(false)->after('must_be_true');
+            $table->boolean('keep_on_anonymization')->default(false)->after('must_be_true');
         });
 
         Schema::table('events', function (Blueprint $table) {
-            $table->timestamp('anonymize_at')->nullable()->after('registration_closes_at');
-            $table->boolean('anonymize_notes')->default(false)->after('anonymize_at');
+            $table->unsignedSmallInteger('anonymization_period')->default(30)->after('registration_closes_at');
+            $table->timestamp('anonymize_at')->nullable()->after('anonymization_period');
         });
 
         Schema::table('registrations', function (Blueprint $table) {
             $table->timestamp('anonymized_at')->nullable()->after('notes');
         });
+
+        DB::table('events')
+            ->whereNotNull('registration_closes_at')
+            ->get(['id', 'registration_closes_at'])
+            ->each(fn (object $event) => DB::table('events')->where('id', $event->id)->update([
+                'anonymize_at' => Carbon::parse($event->registration_closes_at)->addDays(30),
+            ]));
     }
 
     /**
@@ -35,11 +44,11 @@ return new class extends Migration
         });
 
         Schema::table('events', function (Blueprint $table) {
-            $table->dropColumn(['anonymize_at', 'anonymize_notes']);
+            $table->dropColumn(['anonymization_period', 'anonymize_at']);
         });
 
         Schema::table('form_fields', function (Blueprint $table) {
-            $table->dropColumn('is_personal_data');
+            $table->dropColumn('keep_on_anonymization');
         });
     }
 };

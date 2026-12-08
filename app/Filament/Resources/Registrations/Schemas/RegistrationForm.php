@@ -38,7 +38,7 @@ class RegistrationForm
                     ->visible(fn (Registration $record) => $record->isAnonymized()),
                 Textarea::make('notes')
                     ->rows(3)
-                    ->disabled(fn (Registration $record) => $record->isAnonymized() && $record->event->anonymize_notes)
+                    ->disabled(fn (Registration $record) => $record->isAnonymized())
                     ->columnSpanFull(),
             ]);
     }
@@ -60,7 +60,7 @@ class RegistrationForm
                 continue;
             }
 
-            if ($record->isAnonymized() && $field->is_personal_data) {
+            if ($record->isAnonymized() && ! $field->keep_on_anonymization) {
                 $components[] = TextInput::make("data.{$field->name}")
                     ->label($field->name)
                     ->disabled()

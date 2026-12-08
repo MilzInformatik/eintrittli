@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\AnonymizationPeriod;
 use App\Enums\FormFieldType;
 use App\Enums\UserRole;
 use App\Models\Event;
@@ -53,10 +54,10 @@ class DemoSeeder extends Seeder
             ['type' => FormFieldType::Text, 'name' => 'Nachname', 'is_required' => true],
             ['type' => FormFieldType::Email, 'name' => 'E-Mail', 'is_required' => true],
             ['type' => FormFieldType::Date, 'name' => 'Geburtsdatum', 'is_required' => false],
-            ['type' => FormFieldType::Select, 'name' => 'T-Shirt Grösse', 'is_required' => true, 'options' => ['XS', 'S', 'M', 'L', 'XL', 'XXL']],
-            ['type' => FormFieldType::Select, 'name' => 'Verpflegung', 'is_required' => true, 'options' => ['Fleisch', 'Vegetarisch', 'Vegan', 'Keine Präferenz']],
-            ['type' => FormFieldType::Number, 'name' => 'Anzahl Begleitpersonen', 'is_required' => false],
-            ['type' => FormFieldType::Boolean, 'name' => 'Newsletter abonnieren', 'is_required' => false],
+            ['type' => FormFieldType::Select, 'name' => 'T-Shirt Grösse', 'is_required' => true, 'options' => ['XS', 'S', 'M', 'L', 'XL', 'XXL'], 'keep_on_anonymization' => true],
+            ['type' => FormFieldType::Select, 'name' => 'Verpflegung', 'is_required' => true, 'options' => ['Fleisch', 'Vegetarisch', 'Vegan', 'Keine Präferenz'], 'keep_on_anonymization' => true],
+            ['type' => FormFieldType::Number, 'name' => 'Anzahl Begleitpersonen', 'is_required' => false, 'keep_on_anonymization' => true],
+            ['type' => FormFieldType::Boolean, 'name' => 'Newsletter abonnieren', 'is_required' => false, 'keep_on_anonymization' => true],
         ]);
 
         // Form 2: Workshop Registration (simple)
@@ -68,8 +69,8 @@ class DemoSeeder extends Seeder
         $this->createFormFields($workshopForm, [
             ['type' => FormFieldType::Text, 'name' => 'Name', 'is_required' => true],
             ['type' => FormFieldType::Email, 'name' => 'E-Mail', 'is_required' => true],
-            ['type' => FormFieldType::Select, 'name' => 'Erfahrungslevel', 'is_required' => true, 'options' => ['Anfänger', 'Fortgeschritten', 'Experte']],
-            ['type' => FormFieldType::Boolean, 'name' => 'Eigener Laptop vorhanden', 'is_required' => true],
+            ['type' => FormFieldType::Select, 'name' => 'Erfahrungslevel', 'is_required' => true, 'options' => ['Anfänger', 'Fortgeschritten', 'Experte'], 'keep_on_anonymization' => true],
+            ['type' => FormFieldType::Boolean, 'name' => 'Eigener Laptop vorhanden', 'is_required' => true, 'keep_on_anonymization' => true],
         ]);
 
         // Form 3: Sports Event (with number fields)
@@ -82,7 +83,7 @@ class DemoSeeder extends Seeder
             ['type' => FormFieldType::Text, 'name' => 'Vollständiger Name', 'is_required' => true],
             ['type' => FormFieldType::Email, 'name' => 'E-Mail', 'is_required' => true],
             ['type' => FormFieldType::Date, 'name' => 'Geburtsdatum', 'is_required' => true],
-            ['type' => FormFieldType::Select, 'name' => 'Kategorie', 'is_required' => true, 'options' => ['U18', 'Erwachsene', 'Senioren']],
+            ['type' => FormFieldType::Select, 'name' => 'Kategorie', 'is_required' => true, 'options' => ['U18', 'Erwachsene', 'Senioren'], 'keep_on_anonymization' => true],
             ['type' => FormFieldType::Number, 'name' => 'Startnummer (falls vorhanden)', 'is_required' => false],
             ['type' => FormFieldType::Boolean, 'name' => 'Haftungsausschluss akzeptiert', 'is_required' => true],
         ]);
@@ -107,7 +108,7 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * @param  array<int, array{type: FormFieldType, name: string, is_required: bool, options?: array<int, string>}>  $fields
+     * @param  array<int, array{type: FormFieldType, name: string, is_required: bool, options?: array<int, string>, keep_on_anonymization?: bool}>  $fields
      */
     private function createFormFields(Form $form, array $fields): void
     {
@@ -118,6 +119,7 @@ class DemoSeeder extends Seeder
                 'name' => $field['name'],
                 'is_required' => $field['is_required'],
                 'options' => $field['options'] ?? null,
+                'keep_on_anonymization' => $field['keep_on_anonymization'] ?? false,
                 'sort_order' => $index,
             ]);
         }
@@ -174,15 +176,17 @@ class DemoSeeder extends Seeder
             'code' => 'winter',
             'registration_opens_at' => $now->copy()->subMonths(3),
             'registration_closes_at' => $now->copy()->subMonth(),
+            'anonymization_period' => AnonymizationPeriod::SevenDays,
         ]);
 
-        // Event 7: Event with no time restrictions
+        // Event 7: Event without an opening date
         $openEvent = Event::create([
             'name' => 'Offene Mitgliederversammlung',
             'form_id' => $forms['contact']->id,
             'code' => 'mitgli',
             'registration_opens_at' => null,
-            'registration_closes_at' => null,
+            'registration_closes_at' => $now->copy()->addDays(45),
+            'anonymization_period' => AnonymizationPeriod::NinetyDays,
         ]);
 
         return [

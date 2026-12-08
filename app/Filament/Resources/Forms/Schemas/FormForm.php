@@ -25,7 +25,7 @@ class FormForm
             ->components([
                 Placeholder::make('in_use_hint')
                     ->label(__('Notice'))
-                    ->content(__('This form is used by an event. Only the personal data setting of its fields can be changed.'))
+                    ->content(__('This form is used by an event. Only the anonymization setting of its fields can be changed.'))
                     ->visible(fn (?Form $record) => $record?->isInUse() ?? false)
                     ->color('danger')
                     ->columnSpanFull(),
@@ -77,9 +77,9 @@ class FormForm
                             ->disabled($isFieldOfFormInUse)
                             ->label(__('Must be accepted?'))
                             ->visible(fn ($get) => $get('type') === FormFieldType::Boolean->value),
-                        Toggle::make('is_personal_data')
-                            ->label(__('Personal data'))
-                            ->helperText(__('Replaced with ********** when the registrations of an event are anonymized.'))
+                        Toggle::make('keep_on_anonymization')
+                            ->label(__('Keep when anonymizing'))
+                            ->helperText(__('Without this, the value is replaced with ********** when the registrations of an event are anonymized. Only enable it for values that do not identify a person, e.g. a menu choice.'))
                             ->default(false)
                             ->hidden(fn ($get) => $get('type') === FormFieldType::Description->value),
                     ])
