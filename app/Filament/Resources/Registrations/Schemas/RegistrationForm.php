@@ -32,8 +32,13 @@ class RegistrationForm
                     ->schema(fn (Registration $record) => self::getDataFields($record))
                     ->columnSpanFull()
                     ->columns(2),
+                Placeholder::make('anonymized_at')
+                    ->label(__('Anonymized at'))
+                    ->content(fn (Registration $record) => $record->anonymized_at?->format('d.m.Y H:i'))
+                    ->visible(fn (Registration $record) => $record->isAnonymized()),
                 Textarea::make('notes')
                     ->rows(3)
+                    ->disabled(fn (Registration $record) => $record->isAnonymized() && $record->event->anonymize_notes)
                     ->columnSpanFull(),
             ]);
     }
@@ -76,6 +81,14 @@ class RegistrationForm
                     ->options(array_combine($field->options ?? [], $field->options ?? []))
                     ->native(false),
             };
+
+            if ($record->isAnonymized() && $field->is_personal_data) {
+                $components[] = $component
+                    ->disabled()
+                    ->placeholder(__('Anonymized'));
+
+                continue;
+            }
 
             if ($field->is_required) {
                 $component->required();

@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\FormFieldType;
 use Carbon\Carbon;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 /**
@@ -15,6 +17,8 @@ use Illuminate\Support\Str;
  * @property string $code
  * @property Carbon|null $registration_opens_at
  * @property Carbon|null $registration_closes_at
+ * @property Carbon|null $anonymize_at
+ * @property bool $anonymize_notes
  * @property Form|null $form
  */
 class Event extends Model
@@ -28,6 +32,8 @@ class Event extends Model
         'code',
         'registration_opens_at',
         'registration_closes_at',
+        'anonymize_at',
+        'anonymize_notes',
     ];
 
     protected function casts(): array
@@ -35,6 +41,8 @@ class Event extends Model
         return [
             'registration_opens_at' => 'datetime',
             'registration_closes_at' => 'datetime',
+            'anonymize_at' => 'datetime',
+            'anonymize_notes' => 'boolean',
         ];
     }
 
@@ -61,6 +69,7 @@ class Event extends Model
         return $this->belongsTo(Form::class);
     }
 
+    /** @return HasMany<Registration, $this> */
     public function registrations(): HasMany
     {
         return $this->hasMany(Registration::class);
@@ -78,6 +87,41 @@ class Event extends Model
         }
 
         return true;
+    }
+
+    /**
+     * Irreversibly removes the personal data from every registration that is not anonymized yet.
+     *
+     * Only the values of fields not marked as personal data are kept, so values whose field no
+     * longer exists on the form are removed as well. Notes are cleared if the event asks for it.
+     *
+     * @return int The number of anonymized registrations.
+     */
+    public function anonymizeRegistrations(): int
+    {
+        $keptFieldNames = $this->form?->fields
+            ->reject(fn (FormField $field): bool => $field->is_personal_data || $field->type === FormFieldType::Description)
+            ->pluck('name')
+            ->all() ?? [];
+
+        $anonymizedCount = 0;
+
+        $this->registrations()
+            ->whereNull('anonymized_at')
+            ->lazyById()
+            ->each(function (Registration $registration) use ($keptFieldNames, &$anonymizedCount): void {
+                $registration->data = Arr::only($registration->data ?? [], $keptFieldNames);
+                $registration->anonymized_at = now();
+
+                if ($this->anonymize_notes) {
+                    $registration->notes = null;
+                }
+
+                $registration->save();
+                $anonymizedCount++;
+            });
+
+        return $anonymizedCount;
     }
 
     public function getRegistrationUrl(): string
