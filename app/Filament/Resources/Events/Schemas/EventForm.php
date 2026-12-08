@@ -41,7 +41,7 @@ class EventForm
                     ->columnSpanFull()
                     ->columns(2),
                 Section::make(__('Anonymization'))
-                    ->description(__('From this date on, the values of fields marked as personal data are removed from all registrations every night. This cannot be undone.'))
+                    ->description(__('From this date on, the values of fields marked as personal data are replaced with ********** in all registrations every night. This cannot be undone.'))
                     ->schema([
                         DatePicker::make('anonymize_at')
                             ->label(__('Anonymize on'))
@@ -49,7 +49,7 @@ class EventForm
                             ->displayFormat('d.m.Y')
                             ->after('registration_closes_at'),
                         Toggle::make('anonymize_notes')
-                            ->label(__('Also remove notes'))
+                            ->label(__('Also anonymize notes'))
                             ->inline(false),
                     ])
                     ->columnSpanFull()

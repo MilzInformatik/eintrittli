@@ -79,7 +79,7 @@ class FormForm
                             ->visible(fn ($get) => $get('type') === FormFieldType::Boolean->value),
                         Toggle::make('is_personal_data')
                             ->label(__('Personal data'))
-                            ->helperText(__('Removed when the registrations of an event are anonymized.'))
+                            ->helperText(__('Replaced with ********** when the registrations of an event are anonymized.'))
                             ->default(false)
                             ->hidden(fn ($get) => $get('type') === FormFieldType::Description->value),
                     ])

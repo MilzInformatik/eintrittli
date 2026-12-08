@@ -60,6 +60,15 @@ class RegistrationForm
                 continue;
             }
 
+            if ($record->isAnonymized() && $field->is_personal_data) {
+                $components[] = TextInput::make("data.{$field->name}")
+                    ->label($field->name)
+                    ->disabled()
+                    ->dehydrated();
+
+                continue;
+            }
+
             $component = match ($field->type) {
                 FormFieldType::Text => TextInput::make("data.{$field->name}")
                     ->label($field->name)
@@ -81,14 +90,6 @@ class RegistrationForm
                     ->options(array_combine($field->options ?? [], $field->options ?? []))
                     ->native(false),
             };
-
-            if ($record->isAnonymized() && $field->is_personal_data) {
-                $components[] = $component
-                    ->disabled()
-                    ->placeholder(__('Anonymized'));
-
-                continue;
-            }
 
             if ($field->is_required) {
                 $component->required();

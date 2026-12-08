@@ -51,12 +51,13 @@ anonymisieren» anonymisieren.
    Geburtsdatum) als «Personenbezogene Daten» markieren. Das geht auch, wenn das
    Formular schon von einem Anlass verwendet wird.
 2. Beim Anlass ein Datum unter «Anonymisieren am» setzen und optional «Notizen
-   ebenfalls entfernen» aktivieren.
+   ebenfalls anonymisieren» aktivieren.
 
-Ab diesem Datum entfernt `php artisan registrations:anonymize` jede Nacht um
-02:00 die Werte dieser Felder aus allen Anmeldungen des Anlasses. Werte anderer
-Felder (z.B. Menüwahl) sowie Bestätigungscode und Anmeldezeitpunkt bleiben für
-Auswertungen erhalten. Die Anonymisierung kann nicht rückgängig gemacht werden.
+Ab diesem Datum ersetzt `php artisan registrations:anonymize` jede Nacht um
+02:00 die Werte dieser Felder in allen Anmeldungen des Anlasses durch
+`**********`. Leere Werte bleiben leer. Werte anderer Felder (z.B. Menüwahl)
+sowie Bestätigungscode und Anmeldezeitpunkt bleiben für Auswertungen erhalten.
+Die Anonymisierung kann nicht rückgängig gemacht werden.
 
 ## Demo-Instanz
 

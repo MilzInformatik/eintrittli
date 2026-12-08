@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\FormFieldType;
 use App\Enums\UserRole;
+use App\Filament\Exports\RegistrationExportColumn;
 use App\Filament\Resources\Events\Pages\EditEvent;
 use App\Filament\Resources\Events\Pages\ListEvents;
 use App\Filament\Resources\Forms\Pages\EditForm;
@@ -27,7 +29,7 @@ beforeEach(function () {
 function registrationFor(Event $event): Registration
 {
     return Registration::factory()->for($event)->create([
-        'data' => ['Name' => 'Anna Muster', 'Menü' => 'Vegi', 'Entfernt' => 'alt'],
+        'data' => ['Name' => 'Anna Muster', 'Menü' => 'Vegi', 'Entfernt' => 'alt', 'Leer' => null],
         'notes' => 'Ruft wegen Allergie an',
     ]);
 }
@@ -44,17 +46,19 @@ it('anonymizes the registrations of due events only', function () {
 
     $this->artisan('registrations:anonymize')->assertSuccessful();
 
+    $maskedData = ['Name' => '**********', 'Menü' => 'Vegi', 'Entfernt' => '**********', 'Leer' => null];
+
     expect($anonymized->fresh())
-        ->data->toBe(['Menü' => 'Vegi'])
+        ->data->toBe($maskedData)
         ->notes->toBe('Ruft wegen Allergie an')
         ->anonymized_at->not->toBeNull()
         ->and($anonymizedWithNotes->fresh())
-        ->data->toBe(['Menü' => 'Vegi'])
-        ->notes->toBeNull();
+        ->data->toBe($maskedData)
+        ->notes->toBe('**********');
 
     foreach ($untouched as $registration) {
         expect($registration->fresh())
-            ->data->toHaveKey('Name')
+            ->data->toMatchArray(['Name' => 'Anna Muster'])
             ->anonymized_at->toBeNull();
     }
 });
@@ -71,7 +75,7 @@ it('anonymizes late registrations on the next run without touching earlier ones'
     $this->artisan('registrations:anonymize');
 
     expect($earlier->fresh()->anonymized_at->equalTo($firstAnonymizedAt))->toBeTrue()
-        ->and($late->fresh()->data)->toBe(['Menü' => 'Vegi']);
+        ->and($late->fresh()->data)->toMatchArray(['Name' => '**********', 'Menü' => 'Vegi']);
 });
 
 it('anonymizes an event right away from the events table', function () {
@@ -83,7 +87,7 @@ it('anonymizes an event right away from the events table', function () {
         ->assertNotified();
 
     expect($event->fresh()->anonymize_at)->not->toBeNull()
-        ->and($registration->fresh()->data)->toBe(['Menü' => 'Vegi']);
+        ->and($registration->fresh()->data)->toMatchArray(['Name' => '**********', 'Menü' => 'Vegi']);
 });
 
 it('hides the anonymize action from members', function () {
@@ -113,7 +117,7 @@ it('lets the personal data flag change on a form that is in use', function () {
         ->and($this->form->fields()->count())->toBe(2);
 });
 
-it('keeps anonymized fields empty when an anonymized registration is edited', function () {
+it('keeps anonymized fields masked when an anonymized registration is edited', function () {
     $this->form->fields->firstWhere('name', 'Name')->update(['is_required' => true]);
     $event = Event::factory()->for($this->form)->create(['anonymize_at' => now()->subDay()]);
     $registration = registrationFor($event);
@@ -125,8 +129,12 @@ it('keeps anonymized fields empty when an anonymized registration is edited', fu
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect($registration->fresh()->data)->toBe(['Menü' => 'Fleisch']);
+    expect($registration->fresh()->data)->toMatchArray(['Name' => '**********', 'Menü' => 'Fleisch']);
 });
+
+it('shows masked values as they are in the table and export', function (FormFieldType $type) {
+    expect(RegistrationExportColumn::formatFieldValue(Registration::ANONYMIZED_VALUE, $type))->toBe('**********');
+})->with([FormFieldType::Boolean, FormFieldType::Date]);
 
 it('requires the anonymization date to be after the registration closes', function (?string $closesAt, bool $isValid) {
     $event = Event::factory()->for($this->form)->create(['registration_closes_at' => $closesAt]);

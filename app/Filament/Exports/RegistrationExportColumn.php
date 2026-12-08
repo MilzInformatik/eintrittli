@@ -59,6 +59,10 @@ class RegistrationExportColumn
             return '';
         }
 
+        if ($value === Registration::ANONYMIZED_VALUE) {
+            return $value;
+        }
+
         return match ($type) {
             FormFieldType::Boolean => $value ? __('Yes') : __('No'),
             FormFieldType::Date => self::formatDate($value),

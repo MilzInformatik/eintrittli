@@ -23,6 +23,9 @@ use Illuminate\Support\Str;
  */
 class Registration extends Model
 {
+    /** Replaces personal values when a registration is anonymized. */
+    public const string ANONYMIZED_VALUE = '**********';
+
     /** @use HasFactory<RegistrationFactory> */
     use HasFactory;
 

@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 /**
@@ -90,10 +89,11 @@ class Event extends Model
     }
 
     /**
-     * Irreversibly removes the personal data from every registration that is not anonymized yet.
+     * Irreversibly masks the personal data of every registration that is not anonymized yet.
      *
-     * Only the values of fields not marked as personal data are kept, so values whose field no
-     * longer exists on the form are removed as well. Notes are cleared if the event asks for it.
+     * Every filled value is replaced with the anonymized placeholder, except the values of fields
+     * not marked as personal data. Values whose field no longer exists on the form are masked as
+     * well. Empty values stay empty. Notes are masked if the event asks for it.
      *
      * @return int The number of anonymized registrations.
      */
@@ -110,11 +110,15 @@ class Event extends Model
             ->whereNull('anonymized_at')
             ->lazyById()
             ->each(function (Registration $registration) use ($keptFieldNames, &$anonymizedCount): void {
-                $registration->data = Arr::only($registration->data ?? [], $keptFieldNames);
+                $registration->data = collect($registration->data ?? [])
+                    ->map(fn (mixed $value, int|string $name): mixed => blank($value) || in_array((string) $name, $keptFieldNames, true)
+                        ? $value
+                        : Registration::ANONYMIZED_VALUE)
+                    ->all();
                 $registration->anonymized_at = now();
 
-                if ($this->anonymize_notes) {
-                    $registration->notes = null;
+                if ($this->anonymize_notes && filled($registration->notes)) {
+                    $registration->notes = Registration::ANONYMIZED_VALUE;
                 }
 
                 $registration->save();
