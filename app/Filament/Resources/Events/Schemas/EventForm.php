@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Events\Schemas;
 
+use App\Enums\AnonymizationPeriod;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -34,10 +35,23 @@ class EventForm
                         DateTimePicker::make('registration_closes_at')
                             ->label(__('Closes at'))
                             ->native(false)
+                            ->required()
                             ->after('registration_opens_at'),
                     ])
                     ->columnSpanFull()
                     ->columns(2),
+                Section::make(__('Anonymization'))
+                    ->description(__('After this period, every value of the registrations is replaced with **********, except fields marked to be kept. Notes are anonymized as well. This cannot be undone.'))
+                    ->schema([
+                        Select::make('anonymization_period')
+                            ->label(__('Anonymize after registration closes'))
+                            ->options(AnonymizationPeriod::options())
+                            ->default(AnonymizationPeriod::Default->value)
+                            ->selectablePlaceholder(false)
+                            ->required()
+                            ->native(false),
+                    ])
+                    ->columnSpanFull(),
             ]);
     }
 }

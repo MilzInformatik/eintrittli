@@ -17,6 +17,7 @@ Ein einfaches Anlass-Registrierungssystem mit konfigurierbaren Formularen und CS
 - 📱 QR-Code / Link für Registrierungen
 - 🔴 Live Ansicht der Registrierungen
 - 📊 CSV Export der Registrierungen
+- 🕶️ Automatische Anonymisierung der Anmeldungen nach einer festen Frist
 
 ## Selber Hosten
 
@@ -35,6 +36,27 @@ Die Anwendung läuft auf Port 8000.
 | `DB_DATABASE` | Ja | PostgreSQL Datenbank |
 | `DB_USERNAME` | Ja | PostgreSQL Nutzer |
 | `DB_PASSWORD` | Ja | PostgreSQL Passwort|
+
+### Scheduler
+
+Geplante Aufgaben wie die nächtliche Anonymisierung laufen über den Laravel
+Scheduler. Das Beispiel in [docker-compose.yml](docker-compose.yml) startet dafür
+den Service `scheduler` (`php artisan schedule:work`). Ohne Scheduler kann ein
+Admin die Anmeldungen eines Anlasses jederzeit von Hand mit «Jetzt
+anonymisieren» anonymisieren.
+
+## Anonymisierung
+
+Jeder Anlass hat einen Anmeldeschluss und eine Frist von 7, 30 oder 90 Tagen
+(Standard: 30). Nach Ablauf der Frist ersetzt `php artisan registrations:anonymize`
+jede Nacht um 02:00 jeden ausgefüllten Wert der Anmeldungen durch `**********`,
+ebenso die Notizen. Leere Werte bleiben leer, Bestätigungscode und
+Anmeldezeitpunkt bleiben erhalten.
+
+Werte, die für Auswertungen erhalten bleiben sollen (z.B. Menüwahl), markiert man
+im Formular beim Feld mit «Bei Anonymisierung behalten». Das geht auch, wenn das
+Formular schon von einem Anlass verwendet wird. Die Anonymisierung kann nicht
+rückgängig gemacht werden.
 
 ## Demo-Instanz
 

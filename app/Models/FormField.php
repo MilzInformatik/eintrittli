@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<int, string>|null $options
  * @property bool $is_required
  * @property bool $must_be_true
+ * @property bool $keep_on_anonymization
  * @property string|null $content
  * @property string|null $name
  * @property int $sort_order
@@ -30,6 +31,7 @@ class FormField extends Model
         'content',
         'is_required',
         'must_be_true',
+        'keep_on_anonymization',
         'sort_order',
     ];
 
@@ -40,9 +42,11 @@ class FormField extends Model
             'options' => 'array',
             'is_required' => 'boolean',
             'must_be_true' => 'boolean',
+            'keep_on_anonymization' => 'boolean',
         ];
     }
 
+    /** @return BelongsTo<Form, $this> */
     public function form(): BelongsTo
     {
         return $this->belongsTo(Form::class);

@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\AnonymizeRegistrationsCommand;
 use App\Console\Commands\ResetDemoCommand;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -18,3 +19,11 @@ Schedule::command(ResetDemoCommand::class, ['--force'])
     ->timezone('Europe/Zurich')
     ->onOneServer()
     ->when(fn (): bool => (bool) config('app.is_demo'));
+
+/**
+ * Anonymizes the registrations of events whose anonymization date has passed.
+ */
+Schedule::command(AnonymizeRegistrationsCommand::class)
+    ->dailyAt('2:00')
+    ->timezone('Europe/Zurich')
+    ->onOneServer();

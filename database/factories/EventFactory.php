@@ -20,7 +20,7 @@ class EventFactory extends Factory
             'form_id' => Form::factory(),
             'name' => fake()->unique()->sentence(3),
             'registration_opens_at' => null,
-            'registration_closes_at' => null,
+            'registration_closes_at' => now()->addMonth(),
         ];
     }
 }

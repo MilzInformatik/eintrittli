@@ -7,6 +7,8 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -48,6 +50,11 @@ class EventsTable
                     ->dateTime()
                     ->sortable()
                     ->toggleable(),
+                TextColumn::make('anonymize_at')
+                    ->label(__('Anonymize on'))
+                    ->date()
+                    ->sortable()
+                    ->toggleable(),
             ])
             ->recordActions([
                 Action::make('qr_code')
@@ -57,6 +64,21 @@ class EventsTable
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel(__('Close')),
                 EditAction::make(),
+                Action::make('anonymize')
+                    ->label(__('Anonymize now'))
+                    ->icon(Heroicon::OutlinedEyeSlash)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalDescription(__('Replaces every value of the registrations of this event with **********, except fields marked to be kept. Notes are anonymized as well. This cannot be undone.'))
+                    ->visible(fn (): bool => auth()->user()?->isAdmin() ?? false)
+                    ->action(function (Event $record): void {
+                        $anonymizedCount = $record->anonymizeRegistrations();
+
+                        Notification::make()
+                            ->title(trans_choice(':count registration anonymized|:count registrations anonymized', $anonymizedCount, ['count' => $anonymizedCount]))
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

@@ -32,8 +32,13 @@ class RegistrationForm
                     ->schema(fn (Registration $record) => self::getDataFields($record))
                     ->columnSpanFull()
                     ->columns(2),
+                Placeholder::make('anonymized_at')
+                    ->label(__('Anonymized at'))
+                    ->content(fn (Registration $record) => $record->anonymized_at?->format('d.m.Y H:i'))
+                    ->visible(fn (Registration $record) => $record->isAnonymized()),
                 Textarea::make('notes')
                     ->rows(3)
+                    ->disabled(fn (Registration $record) => $record->isAnonymized())
                     ->columnSpanFull(),
             ]);
     }
@@ -52,6 +57,15 @@ class RegistrationForm
 
         foreach ($formFields as $field) {
             if ($field->type === FormFieldType::Description) {
+                continue;
+            }
+
+            if ($record->isAnonymized() && ! $field->keep_on_anonymization) {
+                $components[] = TextInput::make("data.{$field->name}")
+                    ->label($field->name)
+                    ->disabled()
+                    ->dehydrated();
+
                 continue;
             }
 

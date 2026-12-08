@@ -16,12 +16,16 @@ use Illuminate\Support\Str;
  * @property string $confirmation_code
  * @property string $registration_group_id
  * @property string|null $notes
+ * @property Carbon|null $anonymized_at
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read Event $event
  */
 class Registration extends Model
 {
+    /** Replaces personal values when a registration is anonymized. */
+    public const string ANONYMIZED_VALUE = '**********';
+
     /** @use HasFactory<RegistrationFactory> */
     use HasFactory;
 
@@ -31,12 +35,14 @@ class Registration extends Model
         'confirmation_code',
         'registration_group_id',
         'notes',
+        'anonymized_at',
     ];
 
     protected function casts(): array
     {
         return [
             'data' => 'array',
+            'anonymized_at' => 'datetime',
         ];
     }
 
@@ -52,5 +58,10 @@ class Registration extends Model
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
+    }
+
+    public function isAnonymized(): bool
+    {
+        return $this->anonymized_at !== null;
     }
 }

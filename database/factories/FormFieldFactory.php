@@ -25,6 +25,7 @@ class FormFieldFactory extends Factory
             'content' => null,
             'is_required' => false,
             'must_be_true' => false,
+            'keep_on_anonymization' => false,
             'sort_order' => 0,
         ];
     }
@@ -32,6 +33,11 @@ class FormFieldFactory extends Factory
     public function type(FormFieldType $type): static
     {
         return $this->state(fn (): array => ['type' => $type]);
+    }
+
+    public function keptOnAnonymization(): static
+    {
+        return $this->state(fn (): array => ['keep_on_anonymization' => true]);
     }
 
     public function boolean(): static
