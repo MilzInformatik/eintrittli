@@ -31,6 +31,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Privacy Policy URL
+    |--------------------------------------------------------------------------
+    |
+    | The registration form links to this privacy policy. The default points
+    | to the policy for installations hosted by Milz Informatik. If you host
+    | Eintrittli yourself, set your own URL or leave it empty to hide the link.
+    |
+    */
+
+    'privacy_policy_url' => env('PRIVACY_POLICY_URL', 'https://eintrittli.ch/datenschutz'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
     |
